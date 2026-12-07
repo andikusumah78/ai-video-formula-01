@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Best AI Video Formula for Animation - Lock Character, Sound & Quality.
+"""Write the locked AI animation formula to /output/entry.txt.
 
-Writes the repeatable formula to /output/entry.txt for the sealed gate
-(UTF-8 text of 1-1000 characters, not only white space). The formula
-names the prompt template, the workflow step by step, the tool chain
-and the exact settings, locks the character (sheet + fixed seed +
-reference still), the sound (one voice, sound design, music plan)
-and the visual quality (9:16, 24fps, one style), and applies it scene
-by scene to "Milo the Orange Cat and the Rain Lantern". Pure Python
-stdlib, no network, deterministic.
+The sealed gate takes UTF-8 text of 1 to 1000 characters that is not
+only white space. The formula below names a prompt template, the
+workflow step by step, the tool chain and the exact settings, locks
+the character (sheet plus fixed seed plus one reference still), the
+sound (one voice, sound design, music plan) and the visual quality
+(9:16, 24fps, a single style), and applies it scene by scene to
+"Milo the Orange Cat and the Rain Lantern". Pure Python stdlib, no
+network calls, same bytes on every run.
 """
 
-import os
+from pathlib import Path
 import unicodedata
 
 ENTRY = """AI ANIMATION FORMULA \u2014 Milo and the Rain Lantern
@@ -23,41 +23,52 @@ SOUND: rain -18dB, piano 60bpm, Milo's meow = one cloned voice, same take.
 SCENES: 1 Milo walks alone in gentle rain, lantern unlit, dolly-in. 2 Lantern glows warm gold, rain turns to sparkles, push-in. 3 Milo shares the light with friends under one big umbrella, wide shot.
 CARRY-OVER: each scene starts from the last frame before it + same sheet, seed, voice; drift is fixed from the ref still."""
 
+OUT_PATH = Path("/output/entry.txt")
+
+# Every lock the formula promises, plus the scene application.
+REQUIRED_PARTS = (
+    "CHARACTER SHEET",
+    "PROMPT TEMPLATE",
+    "SOUND:",
+    "SCENES:",
+    "CARRY-OVER:",
+)
+
+
+def check_text(text):
+    """Refuse anything the gate would refuse, before writing."""
+    for part in REQUIRED_PARTS:
+        if part not in text:
+            raise SystemExit("formula is missing its " + part + " part")
+    size = len(text)
+    if size < 1 or size > 1000:
+        raise SystemExit("formula must be 1-1000 characters, got %d" % size)
+    if not text.strip():
+        raise SystemExit("formula must not be only white space")
+    if text != text.strip():
+        raise SystemExit("formula must not start or end with white space")
+    for ch in text:
+        if ord(ch) < 0x20 and ch not in "\n\t":
+            raise SystemExit("formula must not hold control characters")
+        if ord(ch) == 0x7F:
+            raise SystemExit("formula must not hold control characters")
+        # Format characters (category Cf, e.g. zero-width space U+200B
+        # or BOM U+FEFF) and non-breaking space U+00A0 look like nothing
+        # or like a space, yet the gate counts them as content, so the
+        # formula must hold none of them.
+        if unicodedata.category(ch) == "Cf" or ch == "\u00a0":
+            raise SystemExit("formula must not hold invisible characters")
+
 
 def main():
-    text = ENTRY
-    # The formula is only complete when all three locks and the scene
-    # application are in it: character sheet, sound plan, carry-over
-    # rules, and the three Milo scenes.
-    for required in ("CHARACTER SHEET", "PROMPT TEMPLATE", "SOUND:",
-                     "SCENES:", "CARRY-OVER:"):
-        if required not in text:
-            raise SystemExit("entry text is missing " + required)
-    if not 1 <= len(text) <= 1000:
-        raise SystemExit("entry text must be 1-1000 characters")
-    if not text.strip():
-        raise SystemExit("entry text must not be only whitespace")
-    if any(ord(ch) < 0x20 and ch not in "\n\t" or ord(ch) == 0x7F for ch in text):
-        raise SystemExit("entry text must not contain control characters")
-    # Invisible characters the gate would count as content but a reader
-    # (and the judge) cannot see: Unicode format characters (category Cf,
-    # e.g. zero-width space U+200B, BOM U+FEFF) and the non-breaking space
-    # U+00A0, which is not ordinary whitespace yet looks identical to it.
-    if any(unicodedata.category(ch) == "Cf" or ch == "\u00a0" for ch in text):
-        raise SystemExit("entry text must not contain invisible format characters")
-    if text != text.strip():
-        raise SystemExit("entry text must not start or end with whitespace")
-    os.makedirs("/output", exist_ok=True)
-    path = "/output/entry.txt"
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text + "\n")
-    # Read it back: the gate reads this exact file, so confirm what landed.
-    with open(path, encoding="utf-8") as handle:
-        content = handle.read()
-    if content != text + "\n":
-        raise SystemExit("entry.txt does not match the entry text")
-    if not 1 <= len(content) <= 1000:
-        raise SystemExit("entry.txt must be 1-1000 characters")
+    check_text(ENTRY)
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(ENTRY + "\n", encoding="utf-8")
+    # The gate reads this file, so read it back and compare.
+    landed = OUT_PATH.read_text(encoding="utf-8")
+    if landed != ENTRY + "\n":
+        raise SystemExit("entry.txt differs from the formula")
+    check_text(landed.rstrip("\n"))
 
 
 if __name__ == "__main__":
