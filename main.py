@@ -26,6 +26,13 @@ CARRY-OVER: each scene starts from the last frame before it + same sheet, seed, 
 
 def main():
     text = ENTRY
+    # The formula is only complete when all three locks and the scene
+    # application are in it: character sheet, sound plan, carry-over
+    # rules, and the three Milo scenes.
+    for required in ("CHARACTER SHEET", "PROMPT TEMPLATE", "SOUND:",
+                     "SCENES:", "CARRY-OVER:"):
+        if required not in text:
+            raise SystemExit("entry text is missing " + required)
     if not 1 <= len(text) <= 1000:
         raise SystemExit("entry text must be 1-1000 characters")
     if not text.strip():
